@@ -481,6 +481,20 @@ jobs:
             fi            
             cp ../../kernel_patches/69_hide_stuff.patch ./
             patch -p1 -F 3 < 69_hide_stuff.patch
+
+            # 兜底：OnePlus 版 fs/proc/base.c 的 include 区与 AOSP 有差异，
+            # SUSFS 补丁中「添加 susfs_def.h」的 hunk 会失败（被 || true 吞掉），
+            # 导致 SUSFS_IS_INODE_* 未声明而编译报错。这里显式补入。
+            if [ "${{ github.event.inputs.SUSFS }}" == "On" ] && [ -f ./fs/proc/base.c ]; then
+              if ! grep -q 'susfs_def.h' ./fs/proc/base.c; then
+                sed -i '/^#include <linux\/cpufreq_times.h>$/a #if defined(CONFIG_KSU_SUSFS_SUS_MAP) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)\n#include <linux\/susfs_def.h>\n#endif' ./fs/proc/base.c
+                echo "🔧 base.c 缺少 susfs_def.h，已手动补入"
+              else
+                echo "🔎 base.c 已有 susfs_def.h，跳过"
+              fi
+              echo "🔎 base.c susfs_def.h 命中数: $(grep -c 'susfs_def.h' ./fs/proc/base.c)"
+            fi
+
             echo "✅ SUSFS patches applied"
           else
             echo "📦 应用MANUAL_HOOK补丁..."
