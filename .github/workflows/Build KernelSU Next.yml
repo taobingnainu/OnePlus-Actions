@@ -633,8 +633,10 @@ jobs:
             grep -q '^CONFIG_LTO_CLANG_THIN=y' "$DEFCONFIG" || echo 'CONFIG_LTO_CLANG_THIN=y' >> "$DEFCONFIG"
           fi
 
-          # 跳过将uapi标准头安装到 usr/include 目录的不必要操作，节省编译时间
-          echo "CONFIG_HEADERS_INSTALL=n" >> ./common/arch/arm64/configs/gki_defconfig
+          # 必须安装 UAPI 头到 out/usr/include：KernelSU-Next 的 preinit 组件靠它编译
+          # （kernel/Kbuild 里 ifneq ($(wildcard $(objtree)/usr/include/linux/unistd.h),)），
+          # 设成 n 会打 "preinit disabled" 并导致 ksu_preinit_* 链接失败。
+          echo "CONFIG_HEADERS_INSTALL=y" >> ./common/arch/arm64/configs/gki_defconfig
 
           echo "⚡ Remove check_defconfig"
           sed -i 's/check_defconfig//' ./common/build.config.gki
