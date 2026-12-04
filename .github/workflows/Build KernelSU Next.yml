@@ -44,6 +44,7 @@ on:
           - 'oneplus_13r_b'
           - 'oneplus_pad2_b'
           - 'oneplus_pad_pro_b'
+          - 'oneplus_pad_pro_v'
           - 'oneplus_ace5_race_b'
           - 'oneplus_nord_5_b'
           - 'oneplus_11_b'
@@ -230,8 +231,13 @@ jobs:
           else
             echo "⚠️ 未找到ccache命令，跳过初始化"
           fi
-          # 显示缓存统计
-          ccache -s
+          # 显示缓存统计（缺失则先补装，避免整条流水线挂掉）
+          if ! command -v ccache >/dev/null 2>&1; then
+            echo "ℹ️ ccache 缺失，补装中..."
+            sudo apt-get update -qq
+            sudo apt-get install -y ccache
+          fi
+          command -v ccache >/dev/null 2>&1 && ccache -s || { echo "❌ ccache 仍不可用"; exit 1; }
           echo "✅ ccache初始化流程完成"
 
       - name: "📥 Install Repo Tool | 安装Repo工具"
@@ -264,11 +270,11 @@ jobs:
           sed -i '$i res=$(echo "$res" | sed '\''s/-dirty//g'\'')' kernel_platform/external/dtc/scripts/setlocalversion
 
           if [ "${{ github.event.inputs.KERNEL_VERSION }}" != "6.6" ]; then
-            sed -i '$s|echo "\$res"|echo "-${{ github.event.inputs.ANDROID_VERSION }}-oki-xiaoxiaow"|' kernel_platform/common/scripts/setlocalversion            
-            sed -i '$s|echo "\$res"|echo "-${{ github.event.inputs.ANDROID_VERSION }}-oki-xiaoxiaow"|' kernel_platform/msm-kernel/scripts/setlocalversion
-            sed -i '$s|echo "\$res"|echo "-${{ github.event.inputs.ANDROID_VERSION }}-oki-xiaoxiaow"|' kernel_platform/external/dtc/scripts/setlocalversion
+            sed -i '$s|echo "\$res"|echo "-android14-11-o-g2b8edc801b38"|' kernel_platform/common/scripts/setlocalversion            
+            sed -i '$s|echo "\$res"|echo "-android14-11-o-g2b8edc801b38"|' kernel_platform/msm-kernel/scripts/setlocalversion
+            sed -i '$s|echo "\$res"|echo "-android14-11-o-g2b8edc801b38"|' kernel_platform/external/dtc/scripts/setlocalversion
           else
-            ESCAPED_SUFFIX=$(printf '%s\n' "-${{ github.event.inputs.ANDROID_VERSION }}-oki-xiaoxiaow" | sed 's:[\/&]:\\&:g')
+            ESCAPED_SUFFIX=$(printf '%s\n' "-android14-11-o-g2b8edc801b38" | sed 's:[\/&]:\\&:g')
             sudo sed -i "s/-4k/$ESCAPED_SUFFIX/g" kernel_platform/common/arch/arm64/configs/gki_defconfig
             sed -i 's/${scm_version}//' kernel_platform/common/scripts/setlocalversion
             sed -i 's/${scm_version}//' kernel_platform/msm-kernel/scripts/setlocalversion
@@ -516,6 +522,8 @@ jobs:
           # Add KSU configuration settings
           echo "📦 启用 KSU 支持..."
           echo "CONFIG_KSU=y" >> ./common/arch/arm64/configs/gki_defconfig  
+          # 关闭 /proc/config.gz：避免 CONFIG_KSU / CONFIG_KSU_SUSFS_* 被任意 App 读到
+          echo "# CONFIG_IKCONFIG_PROC is not set" >> ./common/arch/arm64/configs/gki_defconfig
             
           if [ "${{ github.event.inputs.SUSFS }}" == "On" ]; then
             echo "📦 启用 SUSFS 功能..."
@@ -613,11 +621,11 @@ jobs:
       - name: "🔨 Build Kernel | 编译内核"
         run: |
           echo "🏗️ 开始内核编译..."
-          export KBUILD_BUILD_USER="xiaoxiaow"
-          export KBUILD_BUILD_HOST="xiaoxiaow_build"
+          export KBUILD_BUILD_USER="build-user"
+          export KBUILD_BUILD_HOST="build-host"
 
           if [ "${{ github.event.inputs.KERNEL_VERSION }}" == "6.1" ]; then
-            export KBUILD_BUILD_TIMESTAMP="Tue Mar 10 03:53:33 UTC 2026"
+            export KBUILD_BUILD_TIMESTAMP="Mon Aug 25 13:49:08 UTC 2025"
             export KBUILD_BUILD_VERSION=1
             export PATH="$GITHUB_WORKSPACE/kernel_workspace/kernel_platform/prebuilts/clang/host/linux-x86/clang-r487747c/bin:$PATH"
             export PATH="/usr/lib/ccache:$PATH"
