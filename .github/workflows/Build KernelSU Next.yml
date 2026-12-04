@@ -519,6 +519,14 @@ jobs:
 
           echo "⚙️ 正在配置内核编译选项..."
 
+          # 修复 tools/lib/bpf 的 -Werror：该 Makefile 用 override 追加 -Werror，
+          # 新版 clang 会把 "discards qualifiers" 类告警升级为错误，导致 resolve_btfids 构建失败。
+          # 只影响 BPF 用户态工具链，不影响内核本体与任何指纹。
+          if [ -f ./common/tools/lib/bpf/Makefile ]; then
+            sed -i 's/override CFLAGS += -Werror -Wall/override CFLAGS += -Wall/' ./common/tools/lib/bpf/Makefile
+            echo "✅ libbpf -Werror 已移除: $(grep -n 'override CFLAGS' ./common/tools/lib/bpf/Makefile | head -n 1)"
+          fi
+
           # Add KSU configuration settings
           echo "📦 启用 KSU 支持..."
           echo "CONFIG_KSU=y" >> ./common/arch/arm64/configs/gki_defconfig  
